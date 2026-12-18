@@ -1,4 +1,5 @@
 node_modules
+backups
 seed
 dist
 uploads/cricket/*

@@ -75,6 +75,52 @@ import {
   indoorComboCounts,
   indoorGenderLabel,
 } from './indoorCombinations'
+import {
+  badmintonMatchLabel,
+  buildFemaleBadmintonPartnerReport,
+  buildMaleBadmintonPartnerReport,
+  filterBadmintonPairs,
+  filterIndoorPlayersByQuery,
+  type BadmintonMatchedPerson,
+  type BadmintonPartnerReport,
+} from './badmintonPartners'
+import {
+  filterIndoorPlayersByQuery as filterSportIndoorPlayersByQuery,
+  filterSportPairs,
+  filterSportSingles,
+  sportPartnerMatchLabel,
+  type SportMatchedPerson,
+  type SportPartnerReport,
+  type SportSinglesReport,
+} from './sportPartners'
+import {
+  buildFemaleTableTennisPartnerReport,
+  buildMaleTableTennisPartnerReport,
+} from './tableTennisPartners'
+import {
+  buildFemalePickleballPartnerReport,
+  buildMalePickleballPartnerReport,
+} from './pickleballPartners'
+import {
+  buildFemaleCarromSinglesReport,
+  buildMaleCarromSinglesReport,
+} from './carromSingles'
+import {
+  buildFemaleChessSinglesReport,
+  buildMaleChessSinglesReport,
+} from './chessSingles'
+import {
+  buildMasterSportList,
+  filterMasterSportList,
+  masterPersonSportsDisplay,
+  masterStatusLabel,
+  personMatchesMasterCombo,
+  type MasterComboFilter,
+  type MasterComboSide,
+  type MasterFormatFilter,
+  type MasterGenderFilter,
+  type MasterSportFilter,
+} from './masterSportList'
 
 type FlatRow = {
   registration: Registration
@@ -1197,7 +1243,28 @@ let genderFilter: GenderFilter = 'all'
 let statusFilter: StatusFilter = 'all'
 let payFilter: PayFilter = 'all'
 let collectorFilter = 'all'
-let adminView: 'registrations' | 'receipts' | 'combinations' = 'registrations'
+let adminView:
+  | 'registrations'
+  | 'receipts'
+  | 'combinations'
+  | 'badminton-pairs'
+  | 'badminton-pairs-female'
+  | 'tt-pairs'
+  | 'tt-pairs-female'
+  | 'pb-pairs'
+  | 'pb-pairs-female'
+  | 'carrom-singles'
+  | 'carrom-singles-female'
+  | 'chess-singles'
+  | 'chess-singles-female'
+  | 'master-list' = 'registrations'
+let masterSportFilter: MasterSportFilter = 'all'
+let masterGenderFilter: MasterGenderFilter = 'all'
+let masterFormatFilter: MasterFormatFilter = 'all'
+let masterComboFilter: MasterComboFilter = 'all'
+let masterComboSide: MasterComboSide = 'any'
+let masterSearchQuery = ''
+let masterSearchCaret: number | null = null
 let previewReceiptKey: string | null = null
 type AdminFoldId = 'availability' | 'slots' | 'ages' | 'fees'
 const adminFolds = new Set<AdminFoldId>()
@@ -1349,7 +1416,7 @@ function combinationsHtml(registrations: Registration[], query: string): string 
         <section class="summary-panel combo-panel">
           <div class="summary-head">
             <h2>Indoor combinations</h2>
-            <p>Each player is the mobile number on player 1 or player 2. The contact number on the entry is not used. A doubles partner is a separate player. Turf cricket and overarm cricket are not included.</p>
+            <p>Each player is the mobile number on player 1 or player 2. The contact number on the entry is not used. A doubles partner is a separate player. Football, turf cricket, and overarm cricket are not included.</p>
             ${
               query.trim()
                 ? `<p>Showing ${players.length} of ${allPlayers.length} players.</p>`
@@ -1462,6 +1529,747 @@ function combinationsHtml(registrations: Registration[], query: string): string 
             .join('')}`
               : `<p class="filter-hint">No indoor players match this search.</p>`
           }
+        </section>`
+}
+
+function badmintonPersonCells(person: BadmintonMatchedPerson): string {
+  const matchClass =
+    person.match === 'badminton-only'
+      ? 'bm-match-only'
+      : person.match === 'multi-sport'
+        ? 'bm-match-multi'
+        : person.match === 'not-found'
+          ? 'bm-match-missing'
+          : 'bm-match-other'
+  return `
+                      <td>${escapeHtml(person.name)}</td>
+                      <td>${escapeHtml(person.mobile || '—')}</td>
+                      <td>${person.age}</td>
+                      <td class="${matchClass}">${escapeHtml(badmintonMatchLabel(person.match))}</td>
+                      <td>${escapeHtml(person.sportsLabel)}</td>`
+}
+
+function badmintonPairsSectionHtml(
+  report: BadmintonPartnerReport,
+  query: string,
+  opts: { title: string; rangeLabel: string; genderWord: string },
+): string {
+  const pairs = filterBadmintonPairs(report.pairs, query)
+  const unassigned = filterIndoorPlayersByQuery(report.badmintonOnlyUnassigned, query)
+  const searching = Boolean(query.trim())
+
+  return `
+        <section class="summary-panel combo-panel badminton-pairs-panel">
+          <div class="summary-head">
+            <h2>${escapeHtml(opts.title)}</h2>
+            <p>Organizer-assigned ${escapeHtml(opts.genderWord)} doubles partners (${escapeHtml(opts.rangeLabel)}). Status is checked against indoor registrations by mobile. Badminton-only means that mobile is registered for badminton and no other indoor sport.</p>
+            ${
+              searching
+                ? `<p>Showing ${pairs.length} of ${report.counts.pairs} pairs.</p>`
+                : ''
+            }
+          </div>
+          <div class="collector-table-wrap summary-table-wrap">
+            <table class="collector-table summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Group</th>
+                  <th scope="col">Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Assigned pairs</th><td>${report.counts.pairs}</td></tr>
+                <tr><th scope="row">Assigned people</th><td>${report.counts.people}</td></tr>
+                <tr><th scope="row">Badminton only</th><td>${report.counts.badmintonOnly}</td></tr>
+                <tr><th scope="row">Also other sports</th><td>${report.counts.multiSport}</td></tr>
+                <tr><th scope="row">Registered, no badminton</th><td>${report.counts.noBadminton}</td></tr>
+                <tr><th scope="row">Not in registrations</th><td>${report.counts.notFound}</td></tr>
+                <tr class="summary-total"><th scope="row">${escapeHtml(opts.genderWord)} badminton-only not in this list</th><td>${report.counts.unassignedBadmintonOnly}</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="collector-table-wrap summary-table-wrap combo-players">
+            <table class="collector-table summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Sr. no</th>
+                  <th scope="col">Player 1</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Age</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Sports</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Age</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Sports</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  pairs.length
+                    ? pairs
+                        .map(
+                          (pair) => `
+                <tr>
+                  <th scope="row">${escapeHtml(pair.id)}</th>
+                  ${badmintonPersonCells(pair.player1)}
+                  ${badmintonPersonCells(pair.player2)}
+                </tr>`,
+                        )
+                        .join('')
+                    : `<tr><td colspan="11" class="cell-muted">No pairs match this search.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <section class="combo-size">
+            <h3>${escapeHtml(opts.genderWord)} badminton only — not assigned yet (${unassigned.length}${
+              searching ? ` of ${report.counts.unassignedBadmintonOnly}` : ''
+            })</h3>
+            <p>These ${escapeHtml(opts.genderWord.toLowerCase())} indoor players are registered for badminton only and are not in ${escapeHtml(opts.rangeLabel)}.</p>
+            ${
+              unassigned.length
+                ? `
+            <div class="collector-table-wrap summary-table-wrap combo-players">
+              <table class="collector-table summary-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Mobile</th>
+                    <th scope="col">Gender</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${unassigned
+                    .map(
+                      (player) => `
+                  <tr>
+                    <th scope="row">${escapeHtml(player.name)}</th>
+                    <td>${escapeHtml(player.mobile)}</td>
+                    <td>${escapeHtml(indoorGenderLabel(player.gender))}</td>
+                  </tr>`,
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+                : `<p class="filter-hint">${searching ? 'No unassigned badminton-only players match this search.' : `Every ${opts.genderWord.toLowerCase()} badminton-only player is already in the assigned list.`}</p>`
+            }
+          </section>
+        </section>`
+}
+
+function badmintonPairsHtml(registrations: Registration[], query: string): string {
+  return badmintonPairsSectionHtml(buildMaleBadmintonPartnerReport(registrations), query, {
+    title: 'Badminton pairs — Male',
+    rangeLabel: 'BM1–BM27',
+    genderWord: 'Male',
+  })
+}
+
+function badmintonFemalePairsHtml(registrations: Registration[], query: string): string {
+  return badmintonPairsSectionHtml(buildFemaleBadmintonPartnerReport(registrations), query, {
+    title: 'Badminton pairs — Female',
+    rangeLabel: 'BM1–BM15',
+    genderWord: 'Female',
+  })
+}
+
+function sportPartnerPersonCells(person: SportMatchedPerson, sportName: string): string {
+  const matchClass =
+    person.match === 'sport-only'
+      ? 'bm-match-only'
+      : person.match === 'multi-sport'
+        ? 'bm-match-multi'
+        : person.match === 'not-found'
+          ? 'bm-match-missing'
+          : 'bm-match-other'
+  return `
+                      <td>${escapeHtml(person.name)}</td>
+                      <td>${escapeHtml(person.mobile || '—')}</td>
+                      <td>${person.age != null ? person.age : '—'}</td>
+                      <td class="${matchClass}">${escapeHtml(sportPartnerMatchLabel(person.match, sportName))}</td>
+                      <td>${escapeHtml(person.sportsLabel)}</td>`
+}
+
+function sportPartnerPairsSectionHtml(
+  report: SportPartnerReport,
+  query: string,
+  opts: {
+    title: string
+    rangeLabel: string
+    genderWord: string
+    sportName: string
+  },
+): string {
+  const pairs = filterSportPairs(report.pairs, query, opts.sportName)
+  const unassigned = filterSportIndoorPlayersByQuery(report.sportOnlyUnassigned, query)
+  const searching = Boolean(query.trim())
+  const sportLower = opts.sportName.toLowerCase()
+
+  return `
+        <section class="summary-panel combo-panel badminton-pairs-panel">
+          <div class="summary-head">
+            <h2>${escapeHtml(opts.title)}</h2>
+            <p>Organizer-assigned ${escapeHtml(opts.genderWord)} doubles partners (${escapeHtml(opts.rangeLabel)}). Status is checked against indoor registrations by mobile. ${escapeHtml(opts.sportName)}-only means that mobile is registered for ${escapeHtml(sportLower)} and no other indoor sport (football ignored).</p>
+            ${
+              searching
+                ? `<p>Showing ${pairs.length} of ${report.counts.pairs} pairs.</p>`
+                : ''
+            }
+          </div>
+          <div class="collector-table-wrap summary-table-wrap">
+            <table class="collector-table summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Group</th>
+                  <th scope="col">Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Assigned pairs</th><td>${report.counts.pairs}</td></tr>
+                <tr><th scope="row">Assigned people</th><td>${report.counts.people}</td></tr>
+                <tr><th scope="row">${escapeHtml(opts.sportName)} only</th><td>${report.counts.sportOnly}</td></tr>
+                <tr><th scope="row">Also other sports</th><td>${report.counts.multiSport}</td></tr>
+                <tr><th scope="row">Registered, no ${escapeHtml(sportLower)}</th><td>${report.counts.noSport}</td></tr>
+                <tr><th scope="row">Not in registrations</th><td>${report.counts.notFound}</td></tr>
+                <tr class="summary-total"><th scope="row">${escapeHtml(opts.genderWord)} ${escapeHtml(sportLower)}-only not in this list</th><td>${report.counts.unassignedSportOnly}</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="collector-table-wrap summary-table-wrap combo-players">
+            <table class="collector-table summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Sr. no</th>
+                  <th scope="col">Player 1</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Age</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Sports</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Age</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Sports</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  pairs.length
+                    ? pairs
+                        .map(
+                          (pair) => `
+                <tr>
+                  <th scope="row">${escapeHtml(pair.id)}</th>
+                  ${sportPartnerPersonCells(pair.player1, opts.sportName)}
+                  ${sportPartnerPersonCells(pair.player2, opts.sportName)}
+                </tr>`,
+                        )
+                        .join('')
+                    : `<tr><td colspan="11" class="cell-muted">No pairs match this search.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <section class="combo-size">
+            <h3>${escapeHtml(opts.genderWord)} ${escapeHtml(sportLower)} only — not assigned yet (${unassigned.length}${
+              searching ? ` of ${report.counts.unassignedSportOnly}` : ''
+            })</h3>
+            <p>These ${escapeHtml(opts.genderWord.toLowerCase())} indoor players are registered for ${escapeHtml(sportLower)} only and are not in ${escapeHtml(opts.rangeLabel)}.</p>
+            ${
+              unassigned.length
+                ? `
+            <div class="collector-table-wrap summary-table-wrap combo-players">
+              <table class="collector-table summary-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Mobile</th>
+                    <th scope="col">Gender</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${unassigned
+                    .map(
+                      (player) => `
+                  <tr>
+                    <th scope="row">${escapeHtml(player.name)}</th>
+                    <td>${escapeHtml(player.mobile)}</td>
+                    <td>${escapeHtml(indoorGenderLabel(player.gender))}</td>
+                  </tr>`,
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+                : `<p class="filter-hint">${searching ? `No unassigned ${sportLower}-only players match this search.` : `Every ${opts.genderWord.toLowerCase()} ${sportLower}-only player is already in the assigned list.`}</p>`
+            }
+          </section>
+        </section>`
+}
+
+function tableTennisPairsHtml(registrations: Registration[], query: string): string {
+  return sportPartnerPairsSectionHtml(buildMaleTableTennisPartnerReport(registrations), query, {
+    title: 'Table Tennis pairs — Male',
+    rangeLabel: 'TT1–TT10',
+    genderWord: 'Male',
+    sportName: 'Table Tennis',
+  })
+}
+
+function tableTennisFemalePairsHtml(registrations: Registration[], query: string): string {
+  return sportPartnerPairsSectionHtml(buildFemaleTableTennisPartnerReport(registrations), query, {
+    title: 'Table Tennis pairs — Female',
+    rangeLabel: 'TT1–TT4',
+    genderWord: 'Female',
+    sportName: 'Table Tennis',
+  })
+}
+
+function pickleballPairsHtml(registrations: Registration[], query: string): string {
+  return sportPartnerPairsSectionHtml(buildMalePickleballPartnerReport(registrations), query, {
+    title: 'Pickleball pairs — Male',
+    rangeLabel: 'PB1–PB15',
+    genderWord: 'Male',
+    sportName: 'Pickleball',
+  })
+}
+
+function pickleballFemalePairsHtml(registrations: Registration[], query: string): string {
+  return sportPartnerPairsSectionHtml(buildFemalePickleballPartnerReport(registrations), query, {
+    title: 'Pickleball pairs — Female',
+    rangeLabel: 'PB1–PB6',
+    genderWord: 'Female',
+    sportName: 'Pickleball',
+  })
+}
+
+function sportSinglesSectionHtml(
+  report: SportSinglesReport,
+  query: string,
+  opts: {
+    title: string
+    rangeLabel: string
+    genderWord: string
+    sportName: string
+  },
+): string {
+  const players = filterSportSingles(report.players, query, opts.sportName)
+  const unassigned = filterSportIndoorPlayersByQuery(report.sportOnlyUnassigned, query)
+  const searching = Boolean(query.trim())
+  const sportLower = opts.sportName.toLowerCase()
+
+  return `
+        <section class="summary-panel combo-panel badminton-pairs-panel">
+          <div class="summary-head">
+            <h2>${escapeHtml(opts.title)}</h2>
+            <p>Organizer-assigned ${escapeHtml(opts.genderWord)} singles (${escapeHtml(opts.rangeLabel)}). Status is checked against indoor registrations by mobile. ${escapeHtml(opts.sportName)}-only means that mobile is registered for ${escapeHtml(sportLower)} and no other indoor sport (football ignored).</p>
+            ${
+              searching
+                ? `<p>Showing ${players.length} of ${report.counts.players} players.</p>`
+                : ''
+            }
+          </div>
+          <div class="collector-table-wrap summary-table-wrap">
+            <table class="collector-table summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Group</th>
+                  <th scope="col">Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Assigned players</th><td>${report.counts.players}</td></tr>
+                <tr><th scope="row">${escapeHtml(opts.sportName)} only</th><td>${report.counts.sportOnly}</td></tr>
+                <tr><th scope="row">Also other sports</th><td>${report.counts.multiSport}</td></tr>
+                <tr><th scope="row">Registered, no ${escapeHtml(sportLower)}</th><td>${report.counts.noSport}</td></tr>
+                <tr><th scope="row">Not in registrations</th><td>${report.counts.notFound}</td></tr>
+                <tr class="summary-total"><th scope="row">${escapeHtml(opts.genderWord)} ${escapeHtml(sportLower)}-only not in this list</th><td>${report.counts.unassignedSportOnly}</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="collector-table-wrap summary-table-wrap combo-players">
+            <table class="collector-table summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Sr. no</th>
+                  <th scope="col">Player</th>
+                  <th scope="col">Mobile</th>
+                  <th scope="col">Age</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Sports</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  players.length
+                    ? players
+                        .map(
+                          (person) => `
+                <tr>
+                  <th scope="row">${escapeHtml(person.id)}</th>
+                  ${sportPartnerPersonCells(person, opts.sportName)}
+                </tr>`,
+                        )
+                        .join('')
+                    : `<tr><td colspan="6" class="cell-muted">No players match this search.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <section class="combo-size">
+            <h3>${escapeHtml(opts.genderWord)} ${escapeHtml(sportLower)} only — not assigned yet (${unassigned.length}${
+              searching ? ` of ${report.counts.unassignedSportOnly}` : ''
+            })</h3>
+            <p>These ${escapeHtml(opts.genderWord.toLowerCase())} indoor players are registered for ${escapeHtml(sportLower)} only and are not in ${escapeHtml(opts.rangeLabel)}.</p>
+            ${
+              unassigned.length
+                ? `
+            <div class="collector-table-wrap summary-table-wrap combo-players">
+              <table class="collector-table summary-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Mobile</th>
+                    <th scope="col">Gender</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${unassigned
+                    .map(
+                      (player) => `
+                  <tr>
+                    <th scope="row">${escapeHtml(player.name)}</th>
+                    <td>${escapeHtml(player.mobile)}</td>
+                    <td>${escapeHtml(indoorGenderLabel(player.gender))}</td>
+                  </tr>`,
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+                : `<p class="filter-hint">${searching ? `No unassigned ${sportLower}-only players match this search.` : `Every ${opts.genderWord.toLowerCase()} ${sportLower}-only player is already in the assigned list.`}</p>`
+            }
+          </section>
+        </section>`
+}
+
+function carromSinglesHtml(registrations: Registration[], query: string): string {
+  return sportSinglesSectionHtml(buildMaleCarromSinglesReport(registrations), query, {
+    title: 'Carrom singles — Male',
+    rangeLabel: 'CR1–CR32',
+    genderWord: 'Male',
+    sportName: 'Carrom',
+  })
+}
+
+function carromFemaleSinglesHtml(registrations: Registration[], query: string): string {
+  return sportSinglesSectionHtml(buildFemaleCarromSinglesReport(registrations), query, {
+    title: 'Carrom singles — Female',
+    rangeLabel: 'CR1–CR12',
+    genderWord: 'Female',
+    sportName: 'Carrom',
+  })
+}
+
+function chessSinglesHtml(registrations: Registration[], query: string): string {
+  return sportSinglesSectionHtml(buildMaleChessSinglesReport(registrations), query, {
+    title: 'Chess singles — Male',
+    rangeLabel: 'CH1–CH24',
+    genderWord: 'Male',
+    sportName: 'Chess',
+  })
+}
+
+function chessFemaleSinglesHtml(registrations: Registration[], query: string): string {
+  return sportSinglesSectionHtml(buildFemaleChessSinglesReport(registrations), query, {
+    title: 'Chess singles — Female',
+    rangeLabel: 'CH1–CH5',
+    genderWord: 'Female',
+    sportName: 'Chess',
+  })
+}
+
+function masterPersonCells(
+  person: SportMatchedPerson,
+  sportName: string,
+  highlight = false,
+): string {
+  const matchClass =
+    person.match === 'sport-only'
+      ? 'bm-match-only'
+      : person.match === 'multi-sport'
+        ? 'bm-match-multi'
+        : person.match === 'not-found'
+          ? 'bm-match-missing'
+          : 'bm-match-other'
+  const name = highlight
+    ? `${escapeHtml(person.name)} <span class="master-hit">match</span>`
+    : escapeHtml(person.name)
+  return `
+                      <td>${name}</td>
+                      <td>${escapeHtml(person.mobile || '—')}</td>
+                      <td>${person.age != null ? person.age : '—'}</td>
+                      <td class="${matchClass}">${escapeHtml(masterStatusLabel(person.match, sportName))}</td>
+                      <td class="${matchClass}">${escapeHtml(masterPersonSportsDisplay(person))}</td>`
+}
+
+function masterListHtml(registrations: Registration[]): string {
+  const query = masterSearchQuery
+  const full = buildMasterSportList(registrations)
+  const report = filterMasterSportList(full, {
+    sport: masterSportFilter,
+    gender: masterGenderFilter,
+    format: masterFormatFilter,
+    combo: masterComboFilter,
+    side: masterComboSide,
+    query,
+  })
+  const filtered =
+    masterSportFilter !== 'all' ||
+    masterGenderFilter !== 'all' ||
+    masterFormatFilter !== 'all' ||
+    masterComboFilter !== 'all' ||
+    masterComboSide !== 'any' ||
+    Boolean(query.trim())
+
+  const option = (value: string, label: string, selected: string) =>
+    `<option value="${escapeHtml(value)}"${value === selected ? ' selected' : ''}>${escapeHtml(label)}</option>`
+
+  const comboOptionsForSelect =
+    masterComboFilter !== 'all' &&
+    !full.comboOptions.some((item) => item.key === masterComboFilter)
+      ? [
+          ...full.comboOptions,
+          { key: masterComboFilter, label: masterComboFilter, size: 0, people: 0 },
+        ]
+      : full.comboOptions
+
+  const presetActive = (sport: MasterSportFilter, combo: string) =>
+    masterFormatFilter === 'doubles' &&
+    masterSportFilter === sport &&
+    masterComboFilter === combo
+
+  return `
+        <section class="summary-panel combo-panel badminton-pairs-panel master-list-panel">
+          <div class="summary-head">
+            <h2>Master list — all sports</h2>
+            <p>To see doubles with partner when someone is only in that sport: use a quick button below, or set Format = Doubles, Assigned list = that sport, and Sports combination = “Badminton only” / “Table Tennis only” / “Pickleball only”. Partner column always stays visible.</p>
+            ${
+              filtered
+                ? `<p>Showing ${report.counts.rows} of ${full.counts.rows} entries · ${report.counts.people} people.</p>`
+                : ''
+            }
+          </div>
+
+          <div class="master-search-row">
+            <label class="master-search-label">Search anything
+              <input
+                type="search"
+                class="master-search"
+                name="masterSearch"
+                placeholder="Name, mobile, partner, BM/TT/PB/CR/CH id, sport, combination, status…"
+                value="${escapeHtml(masterSearchQuery)}"
+                autocomplete="off"
+              />
+            </label>
+          </div>
+
+          <div class="master-presets">
+            <span class="master-presets-label">Doubles · sport only</span>
+            <button type="button" class="btn btn-ghost${presetActive('badminton', 'badminton') ? ' is-selected' : ''}" data-master-preset="badminton">Badminton only + partner</button>
+            <button type="button" class="btn btn-ghost${presetActive('tt', 'tt') ? ' is-selected' : ''}" data-master-preset="tt">TT only + partner</button>
+            <button type="button" class="btn btn-ghost${presetActive('pickleball', 'pickleball') ? ' is-selected' : ''}" data-master-preset="pickleball">Pickleball only + partner</button>
+          </div>
+
+          <div class="master-filters">
+            <label>Assigned list
+              <select data-master-filter="sport">
+                ${option('all', 'All lists', masterSportFilter)}
+                ${option('badminton', 'Badminton (doubles)', masterSportFilter)}
+                ${option('tt', 'Table Tennis (doubles)', masterSportFilter)}
+                ${option('pickleball', 'Pickleball (doubles)', masterSportFilter)}
+                ${option('carrom', 'Carrom (singles)', masterSportFilter)}
+                ${option('chess', 'Chess (singles)', masterSportFilter)}
+              </select>
+            </label>
+            <label>Gender
+              <select data-master-filter="gender">
+                ${option('all', 'All', masterGenderFilter)}
+                ${option('male', 'Male', masterGenderFilter)}
+                ${option('female', 'Female', masterGenderFilter)}
+              </select>
+            </label>
+            <label>Format
+              <select data-master-filter="format">
+                ${option('all', 'Singles + doubles', masterFormatFilter)}
+                ${option('doubles', 'Doubles only', masterFormatFilter)}
+                ${option('singles', 'Singles only', masterFormatFilter)}
+              </select>
+            </label>
+            <label>Sports combination
+              <select data-master-filter="combo">
+                ${option('all', 'All combinations', masterComboFilter)}
+                ${comboOptionsForSelect
+                  .map((item) =>
+                    option(
+                      item.key,
+                      `${item.label} (${item.people})`,
+                      masterComboFilter,
+                    ),
+                  )
+                  .join('')}
+              </select>
+            </label>
+            <label>Who must match
+              <select data-master-filter="side">
+                ${option('any', 'Player or partner', masterComboSide)}
+                ${option('player', 'Player only', masterComboSide)}
+                ${option('partner', 'Partner only', masterComboSide)}
+                ${option('both', 'Both player and partner', masterComboSide)}
+              </select>
+            </label>
+            <button type="button" class="btn btn-ghost" data-admin="master-clear">Clear master filters</button>
+          </div>
+
+          <div class="collector-table-wrap summary-table-wrap">
+            <table class="collector-table summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Registered sports combination</th>
+                  <th scope="col">People</th>
+                  <th scope="col">Sports count</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  report.comboOptions.length
+                    ? report.comboOptions
+                        .map(
+                          (item) => `
+                <tr class="${masterComboFilter === item.key ? 'is-active' : ''}">
+                  <th scope="row">
+                    <button type="button" class="summary-count${masterComboFilter === item.key ? ' is-active' : ''}" data-master-combo="${escapeHtml(item.key)}">${escapeHtml(item.label)}</button>
+                  </th>
+                  <td>${item.people}</td>
+                  <td>${item.size || '—'}</td>
+                </tr>`,
+                        )
+                        .join('')
+                    : `<tr><td colspan="3" class="cell-muted">No combinations in this filter.</td></tr>`
+                }
+                <tr class="summary-total">
+                  <th scope="row">Entries shown / unassigned sport-only</th>
+                  <td>${report.counts.rows} entries · ${report.counts.people} people</td>
+                  <td>${report.counts.unassigned}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="collector-table-wrap summary-table-wrap combo-players">
+            <table class="collector-table summary-table">
+              <thead>
+                <tr>
+                  <th scope="col">Assigned list</th>
+                  <th scope="col">Format</th>
+                  <th scope="col">Gender</th>
+                  <th scope="col">Sr. no</th>
+                  <th scope="col">Player</th>
+                  <th scope="col">Mobile</th>
+                  <th scope="col">Age</th>
+                  <th scope="col">List status</th>
+                  <th scope="col">Registered sports</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col">Mobile</th>
+                  <th scope="col">Age</th>
+                  <th scope="col">List status</th>
+                  <th scope="col">Registered sports</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  report.rows.length
+                    ? report.rows
+                        .map((row) => {
+                          const hitPlayer =
+                            masterComboFilter !== 'all' &&
+                            personMatchesMasterCombo(
+                              row.player,
+                              masterComboFilter,
+                              row.sportId,
+                            )
+                          const hitPartner =
+                            masterComboFilter !== 'all' &&
+                            personMatchesMasterCombo(
+                              row.partner,
+                              masterComboFilter,
+                              row.sportId,
+                            )
+                          const partnerCells = row.partner
+                            ? masterPersonCells(row.partner, row.sportName, hitPartner)
+                            : `<td class="cell-muted">—</td><td class="cell-muted">—</td><td class="cell-muted">—</td><td class="cell-muted">—</td><td class="cell-muted">—</td>`
+                          return `
+                <tr>
+                  <th scope="row">${escapeHtml(row.sportName)}</th>
+                  <td>${row.format === 'doubles' ? 'Doubles' : 'Singles'}</td>
+                  <td>${row.gender === 'male' ? 'Male' : 'Female'}</td>
+                  <td>${escapeHtml(row.id)}</td>
+                  ${masterPersonCells(row.player, row.sportName, hitPlayer)}
+                  ${partnerCells}
+                </tr>`
+                        })
+                        .join('')
+                    : `<tr><td colspan="14" class="cell-muted">No entries match these filters.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <section class="combo-size">
+            <h3>Sport only — not assigned yet (${report.unassigned.length}${
+              filtered ? ` of ${full.counts.unassigned}` : ''
+            })</h3>
+            <p>Players registered for only that list sport who are not on the organizer list. Pick a single-sport combination above (for example Badminton only) to narrow this.</p>
+            ${
+              report.unassigned.length
+                ? `
+            <div class="collector-table-wrap summary-table-wrap combo-players">
+              <table class="collector-table summary-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Sport</th>
+                    <th scope="col">Gender</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Mobile</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${report.unassigned
+                    .map(
+                      (player) => `
+                  <tr>
+                    <th scope="row">${escapeHtml(player.sportName)}</th>
+                    <td>${player.gender === 'male' ? 'Male' : 'Female'}</td>
+                    <td>${escapeHtml(player.name)}</td>
+                    <td>${escapeHtml(player.mobile)}</td>
+                  </tr>`,
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>`
+                : `<p class="filter-hint">${filtered ? 'No unassigned sport-only players match these filters.' : 'Every sport-only player is already on an assigned list.'}</p>`
+            }
+          </section>
         </section>`
 }
 
@@ -1815,6 +2623,17 @@ export function renderAdmin(root: HTMLElement): void {
         <div class="admin-views">
           <button type="button" class="admin-view-tab${adminView === 'registrations' ? ' is-selected' : ''}" data-admin="view-registrations">Registrations</button>
           <button type="button" class="admin-view-tab${adminView === 'combinations' ? ' is-selected' : ''}" data-admin="view-combinations">Combination</button>
+          <button type="button" class="admin-view-tab${adminView === 'master-list' ? ' is-selected' : ''}" data-admin="view-master-list">Master list</button>
+          <button type="button" class="admin-view-tab${adminView === 'badminton-pairs' ? ' is-selected' : ''}" data-admin="view-badminton-pairs">Badminton male</button>
+          <button type="button" class="admin-view-tab${adminView === 'badminton-pairs-female' ? ' is-selected' : ''}" data-admin="view-badminton-pairs-female">Badminton female</button>
+          <button type="button" class="admin-view-tab${adminView === 'tt-pairs' ? ' is-selected' : ''}" data-admin="view-tt-pairs">TT male</button>
+          <button type="button" class="admin-view-tab${adminView === 'tt-pairs-female' ? ' is-selected' : ''}" data-admin="view-tt-pairs-female">TT female</button>
+          <button type="button" class="admin-view-tab${adminView === 'pb-pairs' ? ' is-selected' : ''}" data-admin="view-pb-pairs">Pickleball male</button>
+          <button type="button" class="admin-view-tab${adminView === 'pb-pairs-female' ? ' is-selected' : ''}" data-admin="view-pb-pairs-female">Pickleball female</button>
+          <button type="button" class="admin-view-tab${adminView === 'carrom-singles' ? ' is-selected' : ''}" data-admin="view-carrom-singles">Carrom male</button>
+          <button type="button" class="admin-view-tab${adminView === 'carrom-singles-female' ? ' is-selected' : ''}" data-admin="view-carrom-singles-female">Carrom female</button>
+          <button type="button" class="admin-view-tab${adminView === 'chess-singles' ? ' is-selected' : ''}" data-admin="view-chess-singles">Chess male</button>
+          <button type="button" class="admin-view-tab${adminView === 'chess-singles-female' ? ' is-selected' : ''}" data-admin="view-chess-singles-female">Chess female</button>
           <button type="button" class="admin-view-tab${adminView === 'receipts' ? ' is-selected' : ''}" data-admin="view-receipts">Receipt PDFs (${allReceipts.length})</button>
         </div>
 
@@ -1826,6 +2645,81 @@ export function renderAdmin(root: HTMLElement): void {
             <span><strong>${receipts.filter((item) => item.receiptPdfUrl).length}</strong> PDFs stored</span>`
                 : adminView === 'combinations'
                   ? `<span><strong>${collectIndoorPlayers(regs).length}</strong> indoor players</span>`
+                : adminView === 'master-list'
+                  ? (() => {
+                      const master = filterMasterSportList(buildMasterSportList(regs), {
+                        sport: masterSportFilter,
+                        gender: masterGenderFilter,
+                        format: masterFormatFilter,
+                        combo: masterComboFilter,
+                        side: masterComboSide,
+                        query: masterSearchQuery,
+                      }).counts
+                      return `<span><strong>${master.rows}</strong> entries</span>
+            <span><strong>${master.doubles}</strong> doubles</span>
+            <span><strong>${master.singles}</strong> singles</span>
+            <span><strong>${master.sportOnly}</strong> one-sport</span>`
+                    })()
+                : adminView === 'badminton-pairs' || adminView === 'badminton-pairs-female'
+                  ? (() => {
+                      const bm = (
+                        adminView === 'badminton-pairs-female'
+                          ? buildFemaleBadmintonPartnerReport(regs)
+                          : buildMaleBadmintonPartnerReport(regs)
+                      ).counts
+                      return `<span><strong>${bm.pairs}</strong> pairs</span>
+            <span><strong>${bm.badmintonOnly}</strong> badminton only</span>
+            <span><strong>${bm.multiSport}</strong> multi-sport</span>
+            <span><strong>${bm.unassignedBadmintonOnly}</strong> unassigned badminton only</span>`
+                    })()
+                : adminView === 'tt-pairs' || adminView === 'tt-pairs-female'
+                  ? (() => {
+                      const tt = (
+                        adminView === 'tt-pairs-female'
+                          ? buildFemaleTableTennisPartnerReport(regs)
+                          : buildMaleTableTennisPartnerReport(regs)
+                      ).counts
+                      return `<span><strong>${tt.pairs}</strong> pairs</span>
+            <span><strong>${tt.sportOnly}</strong> TT only</span>
+            <span><strong>${tt.multiSport}</strong> multi-sport</span>
+            <span><strong>${tt.unassignedSportOnly}</strong> unassigned TT only</span>`
+                    })()
+                : adminView === 'pb-pairs' || adminView === 'pb-pairs-female'
+                  ? (() => {
+                      const pb = (
+                        adminView === 'pb-pairs-female'
+                          ? buildFemalePickleballPartnerReport(regs)
+                          : buildMalePickleballPartnerReport(regs)
+                      ).counts
+                      return `<span><strong>${pb.pairs}</strong> pairs</span>
+            <span><strong>${pb.sportOnly}</strong> pickleball only</span>
+            <span><strong>${pb.multiSport}</strong> multi-sport</span>
+            <span><strong>${pb.unassignedSportOnly}</strong> unassigned pickleball only</span>`
+                    })()
+                : adminView === 'carrom-singles' || adminView === 'carrom-singles-female'
+                  ? (() => {
+                      const cr = (
+                        adminView === 'carrom-singles-female'
+                          ? buildFemaleCarromSinglesReport(regs)
+                          : buildMaleCarromSinglesReport(regs)
+                      ).counts
+                      return `<span><strong>${cr.players}</strong> players</span>
+            <span><strong>${cr.sportOnly}</strong> carrom only</span>
+            <span><strong>${cr.multiSport}</strong> multi-sport</span>
+            <span><strong>${cr.unassignedSportOnly}</strong> unassigned carrom only</span>`
+                    })()
+                : adminView === 'chess-singles' || adminView === 'chess-singles-female'
+                  ? (() => {
+                      const ch = (
+                        adminView === 'chess-singles-female'
+                          ? buildFemaleChessSinglesReport(regs)
+                          : buildMaleChessSinglesReport(regs)
+                      ).counts
+                      return `<span><strong>${ch.players}</strong> players</span>
+            <span><strong>${ch.sportOnly}</strong> chess only</span>
+            <span><strong>${ch.multiSport}</strong> multi-sport</span>
+            <span><strong>${ch.unassignedSportOnly}</strong> unassigned chess only</span>`
+                    })()
                 : `<span><strong>${regs.length}</strong> registrations</span>
             <span><strong>${seatUnitTotal}</strong> sport seats</span>
             <span class="stat-confirmed"><strong>${confirmedCount}</strong> confirmed</span>
@@ -1839,7 +2733,28 @@ export function renderAdmin(root: HTMLElement): void {
               type="search"
               class="admin-search"
               name="adminSearch"
-              placeholder="${adminView === 'receipts' ? 'Search receipt, name, mobile…' : adminView === 'combinations' ? 'Search player, mobile, sport…' : 'Search name, mobile, sport, seat…'}"
+              placeholder="${
+                adminView === 'receipts'
+                  ? 'Search receipt, name, mobile…'
+                  : adminView === 'combinations'
+                    ? 'Search player, mobile, sport…'
+                    : adminView === 'master-list'
+                      ? 'Search sport, id, name, mobile, status…'
+                    : adminView === 'badminton-pairs' ||
+                        adminView === 'badminton-pairs-female'
+                      ? 'Search BM id, name, mobile, status…'
+                      : adminView === 'tt-pairs' || adminView === 'tt-pairs-female'
+                        ? 'Search TT id, name, mobile, status…'
+                        : adminView === 'pb-pairs' || adminView === 'pb-pairs-female'
+                          ? 'Search PB id, name, mobile, status…'
+                          : adminView === 'carrom-singles' ||
+                              adminView === 'carrom-singles-female'
+                            ? 'Search CR id, name, mobile, status…'
+                            : adminView === 'chess-singles' ||
+                                adminView === 'chess-singles-female'
+                              ? 'Search CH id, name, mobile, status…'
+                              : 'Search name, mobile, sport, seat…'
+              }"
               value="${escapeHtml(searchQuery)}"
               autocomplete="off"
             />
@@ -1879,6 +2794,28 @@ export function renderAdmin(root: HTMLElement): void {
             ? receiptsStoreHtml(receipts)
             : adminView === 'combinations'
               ? combinationsHtml(regs, searchQuery)
+            : adminView === 'master-list'
+              ? masterListHtml(regs)
+            : adminView === 'badminton-pairs'
+              ? badmintonPairsHtml(regs, searchQuery)
+            : adminView === 'badminton-pairs-female'
+              ? badmintonFemalePairsHtml(regs, searchQuery)
+            : adminView === 'tt-pairs'
+              ? tableTennisPairsHtml(regs, searchQuery)
+            : adminView === 'tt-pairs-female'
+              ? tableTennisFemalePairsHtml(regs, searchQuery)
+            : adminView === 'pb-pairs'
+              ? pickleballPairsHtml(regs, searchQuery)
+            : adminView === 'pb-pairs-female'
+              ? pickleballFemalePairsHtml(regs, searchQuery)
+            : adminView === 'carrom-singles'
+              ? carromSinglesHtml(regs, searchQuery)
+            : adminView === 'carrom-singles-female'
+              ? carromFemaleSinglesHtml(regs, searchQuery)
+            : adminView === 'chess-singles'
+              ? chessSinglesHtml(regs, searchQuery)
+            : adminView === 'chess-singles-female'
+              ? chessFemaleSinglesHtml(regs, searchQuery)
             : `
         <section class="summary-panel">
           <div class="summary-head">
@@ -2111,6 +3048,62 @@ export function renderAdmin(root: HTMLElement): void {
     renderAdmin(root)
   })
 
+  const masterSearch = root.querySelector<HTMLInputElement>('input[name="masterSearch"]')
+  masterSearch?.addEventListener('input', () => {
+    masterSearchQuery = masterSearch.value
+    masterSearchCaret = masterSearch.selectionStart
+    renderAdmin(root)
+  })
+  if (masterSearch && masterSearchCaret != null) {
+    const pos = masterSearchCaret
+    masterSearchCaret = null
+    masterSearch.focus()
+    masterSearch.setSelectionRange(pos, pos)
+  }
+
+  root.querySelectorAll<HTMLSelectElement>('[data-master-filter]').forEach((select) => {
+    select.addEventListener('change', () => {
+      const kind = select.dataset.masterFilter
+      const value = select.value
+      if (kind === 'sport') masterSportFilter = value as MasterSportFilter
+      else if (kind === 'gender') masterGenderFilter = value as MasterGenderFilter
+      else if (kind === 'format') masterFormatFilter = value as MasterFormatFilter
+      else if (kind === 'combo') masterComboFilter = value as MasterComboFilter
+      else if (kind === 'side') masterComboSide = value as MasterComboSide
+      renderAdmin(root)
+    })
+  })
+
+  root.querySelectorAll<HTMLButtonElement>('[data-master-combo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.masterCombo || 'all'
+      masterComboFilter = masterComboFilter === next ? 'all' : next
+      renderAdmin(root)
+    })
+  })
+
+  root.querySelectorAll<HTMLButtonElement>('[data-master-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sport = (btn.dataset.masterPreset || 'badminton') as MasterSportFilter
+      const already =
+        masterFormatFilter === 'doubles' &&
+        masterSportFilter === sport &&
+        masterComboFilter === sport
+      if (already) {
+        masterSportFilter = 'all'
+        masterFormatFilter = 'all'
+        masterComboFilter = 'all'
+        masterComboSide = 'any'
+      } else {
+        masterFormatFilter = 'doubles'
+        masterSportFilter = sport
+        masterComboFilter = sport
+        masterComboSide = 'any'
+      }
+      renderAdmin(root)
+    })
+  })
+
   root.querySelectorAll<HTMLDetailsElement>('[data-admin-fold]').forEach((panel) => {
     panel.addEventListener('toggle', () => {
       const id = panel.dataset.adminFold as AdminFoldId | undefined
@@ -2277,6 +3270,20 @@ export function renderAdmin(root: HTMLElement): void {
         statusFilter = 'all'
         payFilter = 'all'
         collectorFilter = 'all'
+        masterSportFilter = 'all'
+        masterGenderFilter = 'all'
+        masterFormatFilter = 'all'
+        masterComboFilter = 'all'
+        masterComboSide = 'any'
+        masterSearchQuery = ''
+        renderAdmin(root)
+      } else if (action === 'master-clear') {
+        masterSportFilter = 'all'
+        masterGenderFilter = 'all'
+        masterFormatFilter = 'all'
+        masterComboFilter = 'all'
+        masterComboSide = 'any'
+        masterSearchQuery = ''
         renderAdmin(root)
       } else if (action === 'close-edit') {
         editTarget = null
@@ -2289,6 +3296,39 @@ export function renderAdmin(root: HTMLElement): void {
         renderAdmin(root)
       } else if (action === 'view-combinations') {
         adminView = 'combinations'
+        renderAdmin(root)
+      } else if (action === 'view-master-list') {
+        adminView = 'master-list'
+        renderAdmin(root)
+      } else if (action === 'view-badminton-pairs') {
+        adminView = 'badminton-pairs'
+        renderAdmin(root)
+      } else if (action === 'view-badminton-pairs-female') {
+        adminView = 'badminton-pairs-female'
+        renderAdmin(root)
+      } else if (action === 'view-tt-pairs') {
+        adminView = 'tt-pairs'
+        renderAdmin(root)
+      } else if (action === 'view-tt-pairs-female') {
+        adminView = 'tt-pairs-female'
+        renderAdmin(root)
+      } else if (action === 'view-pb-pairs') {
+        adminView = 'pb-pairs'
+        renderAdmin(root)
+      } else if (action === 'view-pb-pairs-female') {
+        adminView = 'pb-pairs-female'
+        renderAdmin(root)
+      } else if (action === 'view-carrom-singles') {
+        adminView = 'carrom-singles'
+        renderAdmin(root)
+      } else if (action === 'view-carrom-singles-female') {
+        adminView = 'carrom-singles-female'
+        renderAdmin(root)
+      } else if (action === 'view-chess-singles') {
+        adminView = 'chess-singles'
+        renderAdmin(root)
+      } else if (action === 'view-chess-singles-female') {
+        adminView = 'chess-singles-female'
         renderAdmin(root)
       } else if (action === 'close-preview') {
         previewReceiptKey = null

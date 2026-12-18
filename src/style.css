@@ -3787,6 +3787,106 @@ button.upload-link-btn {
   gap: 1rem;
 }
 
+.master-search-row {
+  width: 100%;
+}
+
+.master-search-label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.master-search {
+  width: 100%;
+  max-width: 40rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #c9d2de;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: var(--navy);
+  font-size: 0.95rem;
+}
+
+.master-search:focus {
+  outline: 2px solid color-mix(in srgb, var(--navy) 35%, transparent);
+  outline-offset: 1px;
+}
+
+.master-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.master-presets-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--navy);
+  margin-right: 0.25rem;
+}
+
+.master-presets .btn.is-selected,
+.master-filters .btn.is-selected {
+  border-color: var(--navy);
+  background: #e8eef6;
+}
+
+.master-hit {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: #d9f2e4;
+  color: #0f6b3a;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.master-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+
+.master-filters label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--navy);
+}
+
+.master-filters select {
+  min-width: 10rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #c9d2de;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--navy);
+}
+
+.badminton-pairs-panel .bm-match-only {
+  color: #0f6b3a;
+  font-weight: 600;
+}
+
+.badminton-pairs-panel .bm-match-multi {
+  color: #8a5a00;
+  font-weight: 600;
+}
+
+.badminton-pairs-panel .bm-match-missing,
+.badminton-pairs-panel .bm-match-other {
+  color: #9b1c1c;
+  font-weight: 600;
+}
+
 .combo-size {
   display: grid;
   gap: 0.7rem;

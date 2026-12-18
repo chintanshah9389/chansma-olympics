@@ -1,7 +1,9 @@
 import { ALL_SPORT_IDS, sportLabel } from './sports'
 import type { Registration, SportId } from './types'
 
-const INDOOR = new Set<string>(ALL_SPORT_IDS)
+/** Indoor racket/board sports only — football is ignored for combinations and partner matching. */
+const COMBO_SPORT_IDS = ALL_SPORT_IDS.filter((id) => id !== 'football')
+const INDOOR = new Set<string>(COMBO_SPORT_IDS)
 
 export type IndoorPlayerGender = 'male' | 'female' | 'mixed'
 
@@ -115,7 +117,7 @@ export function collectIndoorPlayers(registrations: Registration[]): IndoorPlaye
       mobile,
       name: displayName(person.names),
       gender,
-      sports: ALL_SPORT_IDS.filter((id) => person.sports.has(id)),
+      sports: COMBO_SPORT_IDS.filter((id) => person.sports.has(id)),
     }
   })
 }
