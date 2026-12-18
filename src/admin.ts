@@ -1103,6 +1103,13 @@ async function downloadExcel(rows: FlatRow[]): Promise<void> {
     ),
     'Payments',
   )
+  downloadWorkbook(workbook, `chansma-registrations-${new Date().toISOString().slice(0, 10)}.xlsx`)
+}
+
+function downloadWorkbook(
+  workbook: ReturnType<typeof utils.book_new>,
+  filename: string,
+): void {
   const output = write(workbook, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer | Uint8Array | number[]
   const bytes =
     output instanceof Uint8Array
@@ -1118,9 +1125,168 @@ async function downloadExcel(rows: FlatRow[]): Promise<void> {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `chansma-registrations-${new Date().toISOString().slice(0, 10)}.xlsx`
+  link.download = filename
   link.click()
   URL.revokeObjectURL(url)
+}
+
+function downloadMasterExcel(registrations: Registration[]): void {
+  const full = buildMasterSportList(registrations)
+  const report = filterMasterSportList(full, {
+    sport: masterSportFilter,
+    gender: masterGenderFilter,
+    format: masterFormatFilter,
+    combo: masterComboFilter,
+    side: masterComboSide,
+    query: masterSearchQuery,
+  })
+  const workbook = utils.book_new()
+  utils.book_append_sheet(
+    workbook,
+    buildExcelSheet(
+      [
+        'Assigned list',
+        'Format',
+        'Gender',
+        'Sr. no',
+        'Player',
+        'Player mobile',
+        'Player age',
+        'Player list status',
+        'Player registered sports',
+        'Partner',
+        'Partner mobile',
+        'Partner age',
+        'Partner list status',
+        'Partner registered sports',
+      ],
+      report.rows.map((row) => [
+        row.sportName,
+        row.format === 'doubles' ? 'Doubles' : 'Singles',
+        row.gender === 'male' ? 'Male' : 'Female',
+        row.id,
+        row.player.name,
+        row.player.mobile || '',
+        row.player.age != null ? String(row.player.age) : '',
+        masterStatusLabel(row.player.match, row.sportName),
+        masterPersonSportsDisplay(row.player),
+        row.partner?.name ?? '',
+        row.partner?.mobile ?? '',
+        row.partner?.age != null ? String(row.partner.age) : '',
+        row.partner ? masterStatusLabel(row.partner.match, row.sportName) : '',
+        row.partner ? masterPersonSportsDisplay(row.partner) : '',
+      ]),
+      [110, 80, 70, 70, 160, 110, 60, 140, 180, 160, 110, 60, 140, 180],
+    ),
+    'Master list',
+  )
+  utils.book_append_sheet(
+    workbook,
+    buildExcelSheet(
+      ['Registered sports combination', 'People', 'Sports count'],
+      report.comboOptions.map((item) => [
+        item.label,
+        String(item.people),
+        item.size ? String(item.size) : '',
+      ]),
+      [220, 80, 90],
+    ),
+    'Combinations',
+  )
+  utils.book_append_sheet(
+    workbook,
+    buildExcelSheet(
+      ['Sport', 'Gender', 'Name', 'Mobile'],
+      report.unassigned.map((player) => [
+        player.sportName,
+        player.gender === 'male' ? 'Male' : 'Female',
+        player.name,
+        player.mobile,
+      ]),
+      [110, 70, 180, 110],
+    ),
+    'Unassigned sport only',
+  )
+  const stamp = new Date().toISOString().slice(0, 10)
+  downloadWorkbook(workbook, `chansma-master-list-${stamp}.xlsx`)
+}
+
+function downloadCombinationsExcel(registrations: Registration[], query: string): void {
+  const allPlayers = collectIndoorPlayers(registrations)
+  const players = filterIndoorPlayers(allPlayers, query)
+  const report = groupIndoorPlayers(players)
+  const workbook = utils.book_new()
+  const summaryRows: ExcelCell[][] = report.sizes.map((size) => {
+    const counts = indoorComboCounts(size.combos.flatMap((combo) => combo.players))
+    return [
+      size.word,
+      String(counts.players),
+      String(counts.male),
+      String(counts.female),
+      String(counts.mixed),
+      String(size.combos.length),
+    ]
+  })
+  const all = indoorComboCounts(players)
+  summaryRows.push([
+    'All indoor players',
+    String(all.players),
+    String(all.male),
+    String(all.female),
+    String(all.mixed),
+    String(report.sizes.reduce((sum, size) => sum + size.combos.length, 0)),
+  ])
+  utils.book_append_sheet(
+    workbook,
+    buildExcelSheet(
+      ['Group', 'Players', 'Male', 'Female', 'Male and female', 'Combinations'],
+      summaryRows,
+      [140, 80, 70, 70, 110, 100],
+    ),
+    'Summary',
+  )
+  utils.book_append_sheet(
+    workbook,
+    buildExcelSheet(
+      ['Sports combination', 'Sports count', 'Players', 'Male', 'Female', 'Male and female'],
+      report.sizes.flatMap((size) =>
+        size.combos.map((combo) => {
+          const counts = indoorComboCounts(combo.players)
+          return [
+            combo.label,
+            String(combo.sports.length),
+            String(counts.players),
+            String(counts.male),
+            String(counts.female),
+            String(counts.mixed),
+          ]
+        }),
+      ),
+      [240, 90, 80, 70, 70, 110],
+    ),
+    'By combination',
+  )
+  utils.book_append_sheet(
+    workbook,
+    buildExcelSheet(
+      ['Sports combination', 'Sports count', 'Name', 'Mobile', 'Gender'],
+      report.sizes.flatMap((size) =>
+        size.combos.flatMap((combo) =>
+          combo.players.map((player) => [
+            combo.label,
+            String(combo.sports.length),
+            player.name,
+            player.mobile,
+            indoorGenderLabel(player.gender),
+          ]),
+        ),
+      ),
+      [240, 90, 180, 110, 90],
+    ),
+    'Players',
+  )
+  const stamp = new Date().toISOString().slice(0, 10)
+  downloadWorkbook(workbook, `chansma-combinations-${stamp}.xlsx`)
 }
 
 function filterChip(
@@ -2768,7 +2934,11 @@ export function renderAdmin(root: HTMLElement): void {
             <button type="button" class="btn btn-ghost btn-danger" data-admin="reset-db" ${tableBusy ? 'disabled' : ''}>Reset DB</button>`
                 : ''
             }`
-                : ''
+                : adminView === 'master-list'
+                  ? `<button type="button" class="btn btn-gold" data-admin="export-master">${withIcon(iconDownload(), 'Export Excel')}</button>`
+                  : adminView === 'combinations'
+                    ? `<button type="button" class="btn btn-gold" data-admin="export-combinations">${withIcon(iconDownload(), 'Export Excel')}</button>`
+                    : ''
             }
             ${
               filtersActive
@@ -3263,6 +3433,27 @@ export function renderAdmin(root: HTMLElement): void {
           tableError = error instanceof Error ? error.message : 'Could not export Excel'
           renderAdmin(root)
         })
+      } else if (action === 'export-master') {
+        try {
+          downloadMasterExcel(regs)
+          tableMessage = 'Master list Excel downloaded.'
+          tableError = ''
+        } catch (error) {
+          tableError = error instanceof Error ? error.message : 'Could not export master list Excel'
+          tableMessage = ''
+        }
+        renderAdmin(root)
+      } else if (action === 'export-combinations') {
+        try {
+          downloadCombinationsExcel(regs, searchQuery)
+          tableMessage = 'Combinations Excel downloaded.'
+          tableError = ''
+        } catch (error) {
+          tableError =
+            error instanceof Error ? error.message : 'Could not export combinations Excel'
+          tableMessage = ''
+        }
+        renderAdmin(root)
       } else if (action === 'clear') {
         searchQuery = ''
         sportFilter = 'all'
